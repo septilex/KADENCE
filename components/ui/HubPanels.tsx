@@ -266,34 +266,40 @@ function LibraryDrawer({ onClose }: { onClose: () => void }) {
 
 // ── Profile ──────────────────────────────────────────────────────────────────
 
-const GENRE_COLORS = ['#22d3ee', '#a78bfa', '#f472b6', '#facc15', '#4ade80']
+/** Genre shares read as one ordered ramp, brightest first. */
+const GENRE_TINTS = ['rgba(255,255,255,0.92)', 'rgba(255,255,255,0.62)', 'rgba(255,255,255,0.42)', 'rgba(255,255,255,0.28)', 'rgba(255,255,255,0.18)']
 
-function Stat({ value, label }: { value: string | number; label: string }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
-      <p className="text-xl font-extrabold text-white" style={DISPLAY}>{value}</p>
-      <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/40" style={BODY}>{label}</p>
-    </div>
-  )
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
+
+function formatMinutes(minutes: number) {
+  if (minutes < 60) return `${minutes}m`
+  const rest = minutes % 60
+  return rest ? `${Math.floor(minutes / 60)}h ${rest}m` : `${minutes / 60}h`
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return <h3 className="text-[13px] font-semibold text-white/60">{children}</h3>
 }
 
 function PlaylistCard({ playlist, open, onToggle }: { playlist: AutoPlaylist; open: boolean; onToggle: () => void }) {
-  const covers = playlist.songs.slice(0, 4)
+  // A 2×2 mosaic needs four covers; with fewer, one full cover looks cleaner than gaps.
+  const covers = playlist.songs.length >= 4 ? playlist.songs.slice(0, 4) : playlist.songs.slice(0, 1)
   return (
     <button
       type="button" onClick={onToggle} aria-expanded={open}
-      className={`flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-colors ${open ? 'border-white/40 bg-white/10' : 'border-white/10 bg-white/[0.04] hover:border-white/25'}`}
+      className={`flex items-center gap-3 rounded-2xl p-2.5 text-left transition-colors ${open ? 'bg-white/[0.12]' : 'bg-white/[0.05] hover:bg-white/[0.09]'}`}
     >
-      <span className="grid h-12 w-12 flex-shrink-0 grid-cols-2 overflow-hidden rounded-lg bg-white/5">
+      <span className={`grid h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-white/5 ${covers.length === 4 ? 'grid-cols-2' : ''}`}>
         {covers.map((s) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={s.id} src={getOptimizedArtworkUrl(s.albumArt, 100)} alt="" loading="lazy" className={`h-full w-full object-cover ${covers.length === 1 ? 'col-span-2 row-span-2' : ''}`} />
+          <img key={s.id} src={getOptimizedArtworkUrl(s.albumArt, 100)} alt="" loading="lazy" className="h-full w-full object-cover" />
         ))}
       </span>
-      <span className="min-w-0" style={BODY}>
-        <span className="block truncate text-[13px] font-bold text-white">{playlist.title}</span>
-        <span className="block truncate text-[11px] text-white/45">{playlist.songs.length} songs · {playlist.subtitle}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-white">{playlist.title}</span>
+        <span className="block truncate text-xs text-white/50">{plural(playlist.songs.length, 'song')}</span>
       </span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`mr-1.5 flex-shrink-0 text-white/40 transition-transform ${open ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
     </button>
   )
 }
@@ -311,159 +317,150 @@ function ProfileCard({ onClose, onVibeSelect }: { onClose: () => void; onVibeSel
   const taste = useMemo(() => buildTasteProfile(plays, vibeVisits), [plays, vibeVisits])
   const playlists = useMemo(() => buildAutoPlaylists(plays, liked), [plays, liked])
   const favourite = VIBE_CONFIGS.find((v) => v.id === taste.favouriteVibe) ?? null
-  const accent = favourite?.bgColor ?? '#22d3ee'
-  const initials = (displayName.trim() || 'You').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+  const initials = displayName.trim().split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 2).toUpperCase()
   const hasHistory = taste.totalPlays > 0
   const expanded = playlists.find((p) => p.id === openPlaylist) ?? null
+  const stats: [string, string | number][] = [
+    ['Plays', taste.totalPlays],
+    ['Artists', taste.uniqueArtists],
+    ['Liked', Object.keys(liked).length],
+    ['Listened', formatMinutes(taste.minutes)],
+  ]
 
   return (
     <motion.div
       role="dialog" aria-label="Your profile"
-      initial={{ opacity: 0, y: 24, scale: 0.96, rotateX: 8 }} animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }} exit={{ opacity: 0, y: 16, scale: 0.97 }}
-      transition={{ duration: 0.45, ease: EASE }}
-      className="fixed left-1/2 top-1/2 z-[120] max-h-[calc(100dvh-2rem)] w-[min(940px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[28px] p-px"
-      style={{ background: `linear-gradient(140deg, ${accent}, rgba(255,255,255,0.08) 30%, rgba(255,255,255,0.04) 60%, #a78bfa)`, transformPerspective: 1200 }}
+      initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.98 }}
+      transition={{ duration: 0.3, ease: EASE }}
+      className={`fixed left-1/2 top-1/2 z-[120] flex max-h-[calc(100dvh-2rem)] w-[min(800px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl ${GLASS}`}
+      style={BODY}
     >
-      <div className="relative overflow-hidden rounded-[27px] bg-[#07070d]/95 p-6 backdrop-blur-2xl md:p-8">
-        {/* Holographic wash + scan grid */}
-        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full opacity-30 blur-3xl" style={{ background: accent }} />
-        <div className="pointer-events-none absolute -bottom-28 -right-20 h-72 w-72 rounded-full bg-violet-500 opacity-20 blur-3xl" />
-        <div className="pointer-events-none absolute inset-0 opacity-[0.06]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.6) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.6) 1px, transparent 1px)', backgroundSize: '36px 36px' }} />
-
-        <div className="relative">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="relative h-20 w-20 flex-shrink-0">
-                <motion.div
-                  className="absolute inset-0 rounded-full"
-                  style={{ background: `conic-gradient(from 0deg, ${accent}, #a78bfa, #f472b6, ${accent})` }}
-                  animate={{ rotate: 360 }} transition={{ duration: 9, repeat: Infinity, ease: 'linear' }}
-                />
-                <div className="absolute inset-[3px] flex items-center justify-center rounded-full bg-[#07070d] text-2xl font-extrabold text-white" style={DISPLAY}>{initials}</div>
-              </div>
-              <div>
-                <Kicker>Listener ID · stored on this device</Kicker>
-                <input
-                  value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Name yourself" aria-label="Display name" maxLength={24}
-                  className="mt-1 w-full max-w-[320px] bg-transparent text-3xl font-extrabold uppercase tracking-[0.04em] text-white placeholder:text-white/25 focus:outline-none" style={DISPLAY}
-                />
-                <p className="mt-1 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em]" style={{ ...BODY, borderColor: `${accent}66`, color: accent, background: `${accent}14` }}>
-                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: accent, boxShadow: `0 0 8px ${accent}` }} />
-                  {taste.archetype}
-                </p>
-              </div>
-            </div>
-            <button type="button" onClick={onClose} aria-label="Close" className="rounded-full border border-white/15 p-2 text-white/60 transition-colors hover:border-white/40 hover:text-white">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
-            </button>
-          </div>
-
-          <div className="mt-6 grid grid-cols-2 gap-2.5 md:grid-cols-4">
-            <Stat value={taste.totalPlays} label="Plays" />
-            <Stat value={taste.uniqueArtists} label="Artists" />
-            <Stat value={Object.keys(liked).length} label="Liked" />
-            <Stat value={`${taste.minutes}m`} label="Listened" />
-          </div>
-
-          {!hasHistory && (
-            <div className="mt-6">
-              <Empty title="Your taste profile is empty — for now" hint="Play a few previews for 8 seconds or more. KADENCE builds this card from what you actually listen to." />
-            </div>
-          )}
-
-          {hasHistory && (
-            <div className="mt-6 grid gap-6 md:grid-cols-2">
-              <section>
-                <Kicker>Music taste</Kicker>
-                {taste.topGenres.length === 0
-                  ? <p className="mt-3 text-xs text-white/40" style={BODY}>No genre data on the songs played so far.</p>
-                  : (
-                    <div className="mt-3 space-y-2.5">
-                      {taste.topGenres.map((genre, i) => (
-                        <div key={genre.name} style={BODY}>
-                          <div className="mb-1 flex justify-between text-xs">
-                            <span className="font-semibold text-white/85">{genre.name}</span>
-                            <span className="font-mono text-white/45">{Math.round(genre.share * 100)}%</span>
-                          </div>
-                          <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-                            <motion.div
-                              className="h-full rounded-full" style={{ background: GENRE_COLORS[i % GENRE_COLORS.length], boxShadow: `0 0 10px ${GENRE_COLORS[i % GENRE_COLORS.length]}` }}
-                              initial={{ width: 0 }} animate={{ width: `${Math.max(4, genre.share * 100)}%` }} transition={{ duration: 0.8, delay: 0.15 + i * 0.07, ease: EASE }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                <div className="mt-6"><Kicker>Most repeated artists</Kicker></div>
-                <div className="mt-3 space-y-2">
-                  {taste.topArtists.map((artist, i) => (
-                    <div key={artist.name} className="flex items-center gap-3" style={BODY}>
-                      <span className="w-5 text-center font-mono text-[11px] text-white/35">{String(i + 1).padStart(2, '0')}</span>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={getOptimizedArtworkUrl(artist.art, 100)} alt="" loading="lazy" className="h-9 w-9 rounded-full border border-white/10 object-cover" />
-                      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-white/90">{artist.name}</span>
-                      <span className="font-mono text-[11px] text-white/45">{artist.plays} {artist.plays === 1 ? 'play' : 'plays'}</span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section>
-                <Kicker>Most repeated songs</Kicker>
-                <div className="-mx-2 mt-2 space-y-0.5">
-                  {taste.topSongs.map((record, i) => <SongRow key={record.song.id} song={record.song} rank={i + 1} badge={`×${record.count}`} />)}
-                </div>
-                {favourite && (
-                  <button
-                    type="button" onClick={() => { onClose(); onVibeSelect(favourite.id) }}
-                    className="mt-4 flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left transition-colors hover:border-white/30" style={BODY}
-                  >
-                    <span>
-                      <span className="block text-[10px] font-bold uppercase tracking-[0.25em] text-white/40">Home universe</span>
-                      <span className="block text-sm font-bold text-white">{favourite.label}</span>
-                    </span>
-                    <span className="text-xs font-semibold" style={{ color: accent }}>Enter →</span>
-                  </button>
-                )}
-              </section>
-            </div>
-          )}
-
-          <section className="mt-6">
-            <Kicker>Your playlists · built from your listening</Kicker>
-            {playlists.length === 0
-              ? <p className="mt-3 text-xs text-white/40" style={BODY}>Like a song or play a few previews and playlists appear here.</p>
-              : (
-                <>
-                  <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                    {playlists.map((p) => <PlaylistCard key={p.id} playlist={p} open={openPlaylist === p.id} onToggle={() => setOpenPlaylist(openPlaylist === p.id ? null : p.id)} />)}
-                  </div>
-                  {expanded && (
-                    <div className="-mx-2 mt-3 max-h-64 space-y-0.5 overflow-y-auto rounded-2xl border border-white/10 bg-black/30 p-2">
-                      {expanded.songs.map((song, i) => <SongRow key={song.id} song={song} rank={i + 1} />)}
-                    </div>
-                  )}
-                </>
-              )}
-          </section>
-
-          {hasHistory && (
-            <div className="mt-6 flex items-center justify-end gap-3 text-[11px]" style={BODY}>
-              {confirmClear
-                ? (
-                  <>
-                    <span className="text-white/50">Erase listening history? Liked songs are kept.</span>
-                    <button type="button" onClick={() => { clearHistory(); setConfirmClear(false) }} className="rounded-full border border-red-400/50 px-3 py-1 font-semibold text-red-300 hover:bg-red-500/10">Erase</button>
-                    <button type="button" onClick={() => setConfirmClear(false)} className="rounded-full border border-white/15 px-3 py-1 text-white/60 hover:text-white">Cancel</button>
-                  </>
-                )
-                : <button type="button" onClick={() => setConfirmClear(true)} className="text-white/35 underline-offset-4 hover:text-white/70 hover:underline">Reset listening history</button>}
-            </div>
+      <header className="flex items-center gap-4 border-b border-white/10 px-5 py-5 sm:px-7">
+        <div aria-hidden="true" className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-white text-lg font-bold text-[#111318]">
+          {initials || (
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
           )}
         </div>
+        <div className="min-w-0 flex-1">
+          <label className="group flex w-fit max-w-full cursor-text items-center gap-2 border-b border-transparent transition-colors focus-within:border-white/50">
+            <input
+              value={displayName} onChange={(e) => setDisplayName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+              placeholder="Add your name" aria-label="Display name" maxLength={24} spellCheck={false} autoComplete="off"
+              className="min-w-0 max-w-full text-ellipsis bg-transparent text-lg font-bold leading-8 text-white field-sizing-content sm:text-[22px] placeholder:text-white/50 focus:outline-none"
+            />
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-shrink-0 text-white/40 transition-colors group-hover:text-white"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+          </label>
+          <p className="truncate text-sm text-white/55">{taste.archetype}</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 flex-shrink-0 items-center justify-center self-start rounded-full bg-white/[0.06] text-white/60 transition-colors hover:bg-white/[0.12] hover:text-white">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </header>
+
+      <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 py-6 sm:px-7">
+        <dl className="grid grid-cols-4 divide-x divide-white/10 rounded-2xl bg-white/[0.05] py-4">
+          {stats.map(([label, value]) => (
+            <div key={label} className="flex flex-col-reverse px-2 text-center">
+              <dt className="text-xs text-white/50">{label}</dt>
+              <dd className="whitespace-nowrap text-xl font-bold tabular-nums text-white sm:text-2xl">{value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        {!hasHistory && (
+          <Empty title="Nothing here yet" hint="Play a few previews for 8 seconds or more and your top songs, artists and genres will show up." />
+        )}
+
+        {hasHistory && (
+          <>
+            <div className="grid gap-x-6 gap-y-7 md:grid-cols-2">
+              <section className="min-w-0">
+                <SectionTitle>Top songs</SectionTitle>
+                <div className="-mx-2 mt-2 space-y-0.5">
+                  {taste.topSongs.map((record) => <SongRow key={record.song.id} song={record.song} badge={record.count > 1 ? `×${record.count}` : undefined} />)}
+                </div>
+              </section>
+
+              <section className="min-w-0">
+                <SectionTitle>Top artists</SectionTitle>
+                <ul className="mt-2 space-y-0.5">
+                  {taste.topArtists.map((artist) => (
+                    <li key={artist.name} className="flex items-center gap-3 py-1.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={getOptimizedArtworkUrl(artist.art, 100)} alt="" loading="lazy" className="h-11 w-11 flex-shrink-0 rounded-full object-cover" />
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-white/90">{artist.name}</span>
+                      <span className="flex-shrink-0 text-xs tabular-nums text-white/50">{plural(artist.plays, 'play')}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+
+            {taste.topGenres.length > 0 && (
+              <section>
+                <SectionTitle>Genres</SectionTitle>
+                <div aria-hidden="true" className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full bg-white/[0.08]">
+                  {taste.topGenres.map((genre, i) => (
+                    <span key={genre.name} style={{ width: `${genre.share * 100}%`, background: GENRE_TINTS[i] }} />
+                  ))}
+                </div>
+                <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
+                  {taste.topGenres.map((genre, i) => (
+                    <li key={genre.name} className="flex items-center gap-2">
+                      <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: GENRE_TINTS[i] }} />
+                      <span className="text-white/85">{genre.name}</span>
+                      <span className="tabular-nums text-white/50">{Math.round(genre.share * 100)}%</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+
+        {(playlists.length > 0 || favourite) && (
+          <div className="grid gap-x-6 gap-y-7 md:grid-cols-2">
+            {playlists.length > 0 && (
+              <section className={`min-w-0 ${favourite && playlists.length === 1 ? '' : 'md:col-span-2'}`}>
+                <SectionTitle>Made from your listening</SectionTitle>
+                <div className={`mt-3 grid gap-x-6 gap-y-3 ${playlists.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+                  {playlists.map((p) => <PlaylistCard key={p.id} playlist={p} open={openPlaylist === p.id} onToggle={() => setOpenPlaylist(openPlaylist === p.id ? null : p.id)} />)}
+                </div>
+                {expanded && (
+                  <div className="mt-3 max-h-64 space-y-0.5 overflow-y-auto rounded-2xl bg-white/[0.04] p-2">
+                    {expanded.songs.map((song) => <SongRow key={song.id} song={song} />)}
+                  </div>
+                )}
+              </section>
+            )}
+            {favourite && (
+              <section className={`min-w-0 ${playlists.length === 1 ? '' : 'md:col-span-2'}`}>
+                <SectionTitle>Most visited chart</SectionTitle>
+                <button
+                  type="button" onClick={() => { onClose(); onVibeSelect(favourite.id) }}
+                  className="mt-3 flex min-h-[68px] w-full items-center justify-between gap-3 rounded-2xl bg-white/[0.05] px-4 text-left transition-colors hover:bg-white/[0.09]"
+                >
+                  <span className="truncate text-sm font-semibold text-white">{favourite.label}</span>
+                  <span className="flex-shrink-0 text-[13px] text-white/60">Open chart</span>
+                </button>
+              </section>
+            )}
+          </div>
+        )}
       </div>
+
+      <footer className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-white/10 px-5 py-2.5 text-xs text-white/50 sm:px-7">
+        <span>{confirmClear ? 'Erase listening history? Liked songs are kept.' : 'Saved only on this device'}</span>
+        {confirmClear
+          ? (
+            <span className="flex gap-2">
+              <button type="button" onClick={() => setConfirmClear(false)} className="rounded-full px-3 py-1.5 text-white/70 transition-colors hover:bg-white/10 hover:text-white">Cancel</button>
+              <button type="button" onClick={() => { clearHistory(); setConfirmClear(false) }} className="rounded-full bg-red-500/15 px-3 py-1.5 font-semibold text-red-300 transition-colors hover:bg-red-500/25">Erase</button>
+            </span>
+          )
+          : hasHistory && <button type="button" onClick={() => setConfirmClear(true)} className="py-1.5 transition-colors hover:text-white">Reset listening history</button>}
+      </footer>
     </motion.div>
   )
 }
