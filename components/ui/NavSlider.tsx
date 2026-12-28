@@ -79,7 +79,7 @@ export function NavSlider({ active, onToggle }: { active: HubPanel | null; onTog
         )}
         <span className="relative z-10 flex items-center gap-1.5">
           {ICONS[id]}
-          {LABELS[id]}
+          <span className="max-sm:sr-only">{LABELS[id]}</span>
         </span>
       </button>
     )
@@ -91,13 +91,9 @@ export function NavSlider({ active, onToggle }: { active: HubPanel | null; onTog
       aria-label="Main"
       onPointerLeave={() => setHovered(null)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHovered(null) }}
-      className="flex items-center gap-0.5 rounded-full p-1"
-      style={LIQUID_GLASS}
+      className="flex items-center gap-2.5"
     >
-      {item('discover')}
-      {item('search')}
-      <span aria-hidden="true" className="mx-1 h-4 w-px bg-gradient-to-b from-transparent via-white/25 to-transparent" />
-      {item('library')}
+      {/* Profile is about the listener, not a destination, so it stands apart from the pill. */}
       <button
         type="button"
         onClick={() => onToggle('profile')}
@@ -105,18 +101,19 @@ export function NavSlider({ active, onToggle }: { active: HubPanel | null; onTog
         onFocus={() => setHovered('profile')}
         aria-label="Your profile"
         aria-expanded={active === 'profile'}
-        className={`relative ml-0.5 flex h-[30px] w-[30px] items-center justify-center rounded-full outline-none transition-all duration-300 focus-visible:ring-2 focus-visible:ring-white/70 ${profileLit ? 'text-[#111318]' : active === 'profile' ? 'text-white' : 'text-white/90'}`}
-        style={profileLit ? SHINE : {
-          background: 'linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.05))',
-          border: '1px solid rgba(255, 255, 255, 0.22)',
-          boxShadow: 'inset 1px 1px 1px rgba(255, 255, 255, 0.4), inset -1px -1px 1px rgba(255, 255, 255, 0.15)',
-        }}
+        className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/70 ${profileLit ? 'text-[#111318]' : active === 'profile' ? 'text-white' : 'text-white/90'}`}
+        style={profileLit ? SHINE : LIQUID_GLASS}
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-[14px] w-[14px]" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px]" aria-hidden="true">
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
           <circle cx="12" cy="7" r="4" />
         </svg>
       </button>
+      <div className="flex h-10 items-center gap-0.5 rounded-full px-1" style={LIQUID_GLASS} onPointerLeave={() => setHovered(null)}>
+        {item('discover')}
+        {item('search')}
+        {item('library')}
+      </div>
     </nav>
   )
 }
