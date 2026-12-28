@@ -1,5 +1,6 @@
 export interface ItunesTrack {
   trackId: number
+  artistId?: number
   trackName?: string
   artistName?: string
   collectionName?: string
@@ -8,7 +9,7 @@ export interface ItunesTrack {
   trackViewUrl?: string
   primaryGenreName?: string
   releaseDate?: string
-  /** 1-based position on the Apple chart this track came from (topSongs only). */
+  /** 1-based position on the Apple chart this track came from (topSongs / mostPlayed). */
   chartRank?: number
 }
 
@@ -59,9 +60,12 @@ const parseChart: Parser = data => {
     const page = links.find(l => l.attributes?.rel === 'alternate')?.attributes?.href
     const images = Array.isArray(e['im:image']) ? e['im:image'] as Label[] : []
     const art = images.length ? label(images[images.length - 1]) : undefined
+    const artistHref = (e['im:artist'] as Label | undefined)?.attributes?.href
+    const artistId = Number(artistHref?.match(/\/(\d+)(?:\?|$)/)?.[1])
     const collection = e['im:collection'] as Record<string, unknown> | undefined
     tracks.push({
       trackId: id,
+      artistId: artistId > 0 ? artistId : undefined,
       trackName: label(e['im:name']),
       artistName: label(e['im:artist']),
       collectionName: collection ? label(collection['im:name']) : undefined,
@@ -75,6 +79,16 @@ const parseChart: Parser = data => {
     })
   })
   return tracks
+}
+
+/** Apple Music most-played RSS: ids in rank order (metadata comes from the Lookup API). */
+const parseMostPlayed: Parser = data => {
+  const results = (data as { feed?: { results?: unknown } } | null)?.feed?.results
+  if (!Array.isArray(results)) throw new MusicProviderError('Invalid most-played response')
+  return results.flatMap((r: { id?: unknown }, i) => {
+    const trackId = Number(r?.id)
+    return Number.isFinite(trackId) && trackId > 0 ? [{ trackId, chartRank: i + 1 }] : []
+  })
 }
 
 /** Bounded per-process cache and single-flight protection for Apple's search service. */
@@ -96,6 +110,28 @@ export class ItunesClient {
     const cc = country.toLowerCase().replace(/[^a-z]/g, '')
     const url = `https://itunes.apple.com/${cc}/rss/topsongs/limit=${Math.max(1, Math.min(200, limit))}${genre ? `/genre=${Math.floor(genre)}` : ''}/json`
     return this.get(url, parseChart, CHART_TTL)
+  }
+
+  /**
+   * Songs streamed most on Apple Music in a storefront right now, in rank order. The feed has no
+   * previews or reliable genres, so the ids are resolved through the Lookup API.
+   */
+  async mostPlayed(country: string): Promise<ItunesTrack[]> {
+    const cc = country.toLowerCase().replace(/[^a-z]/g, '')
+    const ranked = await this.get(`https://rss.marketingtools.apple.com/api/v2/${cc}/music/most-played/100/songs.json`, parseMostPlayed, CHART_TTL)
+    if (!ranked.length) return []
+    // The Korean storefront answers in Korean with Korean genre names; the ids are global.
+    const store = cc === 'kr' ? 'us' : cc
+    const found = await this.get(`https://itunes.apple.com/lookup?id=${ranked.map(t => t.trackId).join(',')}&entity=song&country=${store}`, parseSearch, CHART_TTL)
+    const byId = new Map(found.map(t => [t.trackId, t]))
+    return ranked.flatMap(r => { const t = byId.get(r.trackId); return t ? [{ ...t, chartRank: r.chartRank }] : [] })
+  }
+
+  /** Newest songs of the given artists (at most 40 artists per call). */
+  async latestByArtists(artistIds: readonly number[], country: string, perArtist = 6): Promise<ItunesTrack[]> {
+    if (!artistIds.length) return []
+    const url = `https://itunes.apple.com/lookup?id=${artistIds.slice(0, 40).join(',')}&entity=song&limit=${perArtist}&sort=recent&country=${country.toLowerCase()}`
+    return this.get(url, parseSearch, CHART_TTL)
   }
 
   private async get(url: string, parse: Parser, ttl: number): Promise<ItunesTrack[]> {
@@ -125,8 +161,11 @@ export class ItunesClient {
     else this.active++
     try {
       this.started = this.started.filter(t => this.now() - t < 60000)
-      if (this.started.length >= 20) throw new MusicProviderError('Music provider rate limit reached')
-      this.started.push(this.now())
+      // Apple's ~20/min limit is for itunes.apple.com; the RSS host is a separate static service.
+      if (url.startsWith('https://itunes.apple.com/')) {
+        if (this.started.length >= 20) throw new MusicProviderError('Music provider rate limit reached')
+        this.started.push(this.now())
+      }
       const res = await this.request(url, { cache: 'no-store', signal: AbortSignal.timeout(8000) })
       if (!res.ok) throw new MusicProviderError(`Music provider returned ${res.status}`)
       return parse(await res.json())

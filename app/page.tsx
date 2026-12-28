@@ -147,7 +147,7 @@ export default function Home() {
     setLoading(true, 5)
     selectSong(null)
     hoverSong(null)
-    const firstTrack = getFirstTrackForVibe(vibe)
+    const firstTrack = getFirstTrackForVibe(vibe, vibeService.getCachedSongs(vibe))
     if (!refresh) playUrl(firstTrack?.previewUrl ?? null)
     try {
       const [newSongs, atlasManager] = await Promise.all([

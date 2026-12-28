@@ -1,8 +1,16 @@
-import { test } from 'node:test'
+import { test, beforeEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { fetchChart, fetchSongsByVibe } from '../lib/musicProvider.ts'
 import { itunesClient } from '../lib/itunesClient.ts'
 import { CURATED_TRACKS } from '../lib/curatedTracks.ts'
+import { getFirstTrackForVibe, SIGNATURE_SONGS } from '../lib/signatureSongs.ts'
+
+// No test may reach Apple: streams and artist releases are empty unless a test provides them.
+beforeEach(() => {
+  mock.restoreAll()
+  mock.method(itunesClient, 'mostPlayed', async () => [])
+  mock.method(itunesClient, 'latestByArtists', async () => [])
+})
 
 const NOW = Date.parse('2026-11-21T12:00:00Z')
 const day = n => new Date(NOW - n * 86400000).toISOString()
@@ -16,7 +24,7 @@ const chart = (ids, extra) => ids.map((id, i) => track(id, { chartRank: i + 1, .
 test('charts lead with Apple chart songs; keyword search only tops up, newest first', async t => {
   t.mock.method(itunesClient, 'topSongs', async (cc) => cc === 'us' ? chart([1, 2, 3]) : chart([2, 4]))
   const searched = []
-  t.mock.method(itunesClient, 'search', async (q) => { searched.push(q); return [track(100, { releaseDate: day(400) }), track(101, { releaseDate: day(5) })] })
+  t.mock.method(itunesClient, 'search', async (q) => { searched.push(q); return [track(100, { releaseDate: day(300) }), track(101, { releaseDate: day(5) }), track(102, { releaseDate: day(400) })] })
   const { songs, complete } = await fetchChart('global-top-50', 256, 0, NOW)
   assert.equal(complete, true)
   assert.deepEqual(songs.slice(0, 4).map(s => s.source), ['chart', 'chart', 'chart', 'chart'])
@@ -62,7 +70,7 @@ test('new-music charts drop releases older than their window', async t => {
 })
 
 test('refresh rotation changes the keyword batch and the songs leading the wall', async t => {
-  t.mock.method(itunesClient, 'topSongs', async () => chart(Array.from({ length: 60 }, (_, i) => i + 1), id => ({ artistName: `A${id}`, collectionName: `C${id}` })))
+  t.mock.method(itunesClient, 'topSongs', async () => chart(Array.from({ length: 30 }, (_, i) => i + 1), id => ({ artistName: `A${id}`, collectionName: `C${id}` })))
   const queries = []
   t.mock.method(itunesClient, 'search', async (q) => { queries.push(q); return [] })
   const first = await fetchChart('hip-hop-central', 256, 0, NOW)
@@ -85,11 +93,12 @@ test('a chart built while an Apple chart is unreachable is marked incomplete', a
 test("Dev's Universe stays the static creator collection", async () => {
   const { songs, complete } = await fetchChart('dev-special')
   assert.equal(complete, true)
-  assert.ok(songs.length > 0 && songs.length <= 256, "fits the artwork atlas")
+  assert.ok(songs.length > 0)
   assert.equal(new Set(songs.map(s => s.id)).size, songs.length, "no duplicate ids")
-  assert.equal(new Set(songs.map(s => s.albumArt.replace(/\/\d+x\d+bb.*/, ""))).size, songs.length, "one song per cover")
+  assert.equal(new Set(songs.map(s => s.albumArt.replace(/\/\d+x\d+bb.*/, ''))).size, songs.length, 'one song per cover')
+  assert.ok(songs.length <= 256, 'fits the artwork atlas')
   assert.ok(songs.every(s => s.previewUrl && s.albumArt), "every song is playable, with artwork")
-  assert.ok(songs.every((s, i) => !i || s.genres[1] !== songs[i - 1].genres[1]), "no artist group twice in a row")
+  assert.ok(songs.every((s, i) => !i || s.genres[1] !== songs[i - 1].genres[1]), "no film or artist twice in a row")
 })
 
 test('versions of one recording collapse to one entry; old keyword results are not used as top-up', async t => {
@@ -125,4 +134,42 @@ test('Top Hindi carries every Ramayana: Part 1 recording (songs and score) exact
   assert.equal(songs.filter(s => /^Ravana Tandav/.test(s.name)).length, 1, 'single and album Ravana Tandav collapse')
   assert.equal(songs.filter(s => /^Jai Jai Ram/.test(s.name)).length, 2, 'Jai Jai Ram + its orchestral score version')
   assert.equal(songs.length, 14)
+})
+
+test('no chart shows old songs, re-issues, re-dated uploads or seasonal songs', async t => {
+  t.mock.method(itunesClient, 'topSongs', async () => [
+    track(1, { chartRank: 1 }),
+    track(2, { chartRank: 2, releaseDate: day(9000) }),
+    track(3, { chartRank: 3, trackName: 'Outstanding (Mixed)' }),
+    track(4, { chartRank: 4, trackName: 'Mama (10 Year Anniversary)' }),
+    track(5, { chartRank: 5, trackName: 'All I Want for Christmas Is You' }),
+    track(6, { chartRank: 6, trackName: 'Low (feat. T-Pain)', artistName: 'Flo Rida', releaseDate: day(6000) }),
+    track(7, { chartRank: 7, trackName: 'Low', artistName: 'Flo Rida', releaseDate: day(1) }),
+  ])
+  t.mock.method(itunesClient, 'search', async () => [])
+  for (const vibe of ['global-top-50', 'pop-rising', 'late-night', 'workout']) {
+    const { songs } = await fetchChart(vibe, 256, 0, NOW)
+    assert.deepEqual(songs.map(s => s.id), ['1'], vibe)
+  }
+})
+
+test('streamed songs lead, only in the chart genre; charting artists add their newest songs', async t => {
+  t.mock.method(itunesClient, 'topSongs', async () => [track(1, { chartRank: 1, primaryGenreName: 'R&B/Soul' })])
+  t.mock.method(itunesClient, 'mostPlayed', async () => [track(2, { chartRank: 1, primaryGenreName: 'Pop' }), track(3, { chartRank: 40, primaryGenreName: 'R&B/Soul', artistId: 77 })])
+  let asked
+  t.mock.method(itunesClient, 'latestByArtists', async ids => { asked = ids; return [track(4, { primaryGenreName: 'R&B/Soul' }), track(5, { primaryGenreName: 'Rock' })] })
+  t.mock.method(itunesClient, 'search', async () => [])
+  const { songs } = await fetchChart('late-night', 256, 0, NOW)
+  assert.deepEqual(songs.map(s => s.id), ['3', '1', '4'])
+  assert.deepEqual(asked, [77])
+})
+
+test('opening song: the pick while current, otherwise the live chart leader', () => {
+  const picked = Date.parse('2026-12-29'), later = Date.parse('2027-04-01')
+  const pick = SIGNATURE_SONGS['late-night'], live = [{ id: 'top', previewUrl: 'x' }, { id: pick.id, previewUrl: 'y' }]
+  assert.equal(getFirstTrackForVibe('late-night', null, picked).id, pick.id)
+  assert.equal(getFirstTrackForVibe('late-night', live, picked).id, pick.id)
+  assert.equal(getFirstTrackForVibe('late-night', live.slice(0, 1), picked).id, 'top', 'left the chart')
+  assert.equal(getFirstTrackForVibe('late-night', live, later).id, 'top', 'picks expired')
+  assert.equal(getFirstTrackForVibe('late-night', null, later), null)
 })

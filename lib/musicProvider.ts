@@ -338,8 +338,12 @@ interface ChartPlan {
   country: string
   /** Apple genre names accepted (regional / K-Pop charts). Anything else is rejected. */
   genres?: readonly string[]
-  /** Hard limit on release age for chart and search songs ("new" charts). */
-  maxAgeDays?: number
+  /** Apple Music most-played storefronts: the strongest signal of what is trending now. */
+  streams: readonly string[]
+  /** Genre names accepted from the all-genre most-played lists and from artists' new releases. */
+  match?: RegExp
+  /** Hard limit on a song's age (by its earliest known release). Every chart is a "now" chart. */
+  maxAgeDays: number
   /** Chart songs released within this window lead the chart; older hits follow them. */
   freshDays: number
   /** Keyword top-up, rotated on refresh. `{year}` becomes the current year. */
@@ -353,59 +357,59 @@ const each = (genre?: number, stores: readonly string[] = ANGLO): ChartRef[] => 
 
 const CHART_PLANS: Record<Exclude<Vibe, 'dev-special'>, ChartPlan> = {
   'global-top-50': {
-    charts: [...each(undefined, ['us', 'gb', 'ca', 'au', 'in'])], country: 'US', freshDays: 120, genre: 'pop',
+    charts: [...each(undefined, ['us', 'gb', 'ca', 'au', 'in'])], streams: ['us', 'gb', 'in', 'au'], maxAgeDays: 365, country: 'US', freshDays: 120, genre: 'pop',
     queries: ['top hits {year}', 'billboard hot 100 {year}', 'chart toppers {year}', 'global pop hits {year}', 'radio hits {year}', 'number one hits {year}'],
   },
   'viral-50': {
-    charts: [...each(), ['us', 14], ['gb', 14]], country: 'US', maxAgeDays: 150, freshDays: 60, genre: 'pop',
+    charts: [...each(), ['us', 14], ['gb', 14]], streams: ['us', 'gb', 'au'], country: 'US', maxAgeDays: 150, freshDays: 60, genre: 'pop',
     queries: ['viral hits {year}', 'tiktok viral {year}', 'trending songs {year}', 'viral dance {year}', 'internet hits {year}', 'viral pop {year}'],
   },
   'new-music-friday': {
-    charts: [['us', 20], ['gb', 20], ['us', 10], ['us', 14]], country: 'US', maxAgeDays: 90, freshDays: 45, genre: 'indie',
+    charts: [['us', 20], ['gb', 20], ['us', 10], ['us', 14]], streams: ['us', 'gb', 'au'], country: 'US', maxAgeDays: 90, freshDays: 45, genre: 'indie',
     queries: ['new music {year}', 'new indie {year}', 'new alternative {year}', 'new releases {year}', 'indie pop {year}', 'fresh finds {year}'],
   },
   'hip-hop-central': {
-    charts: each(18), country: 'US', freshDays: 180, genre: 'hip-hop',
+    charts: each(18), streams: ['us', 'ca', 'gb'], match: /hip-hop|rap/i, maxAgeDays: 365, country: 'US', freshDays: 365, genre: 'hip-hop',
     queries: ['rap {year}', 'hip hop {year}', 'trap {year}', 'drill {year}', 'rap hits {year}', 'hip hop bangers {year}'],
   },
   'pop-rising': {
-    charts: each(14), country: 'US', freshDays: 365, genre: 'pop',
+    charts: each(14), streams: ['us', 'gb', 'au'], match: /^pop$/i, maxAgeDays: 365, country: 'US', freshDays: 365, genre: 'pop',
     queries: ['new pop {year}', 'pop {year}', 'rising pop {year}', 'alt pop {year}', 'bedroom pop {year}', 'hyperpop {year}'],
   },
   'dance-hits': {
-    charts: [['us', 17], ['gb', 17], ['au', 17], ['us', 7], ['gb', 7]], country: 'US', freshDays: 180, genre: 'dance',
+    charts: [['us', 17], ['gb', 17], ['au', 17], ['us', 7], ['gb', 7]], streams: ['us', 'gb', 'au'], match: /dance|electronic|house|techno/i, maxAgeDays: 365, country: 'US', freshDays: 365, genre: 'dance',
     queries: ['dance hits {year}', 'house music {year}', 'edm {year}', 'tech house {year}', 'club anthems {year}', 'melodic techno {year}'],
   },
   'mood-booster': {
-    charts: [['us', 14], ['au', 14], ['us', 17]], country: 'US', freshDays: 365, genre: 'pop',
+    charts: [['us', 14], ['au', 14], ['us', 17]], streams: ['us', 'gb', 'au'], match: /^pop$|dance|funk/i, maxAgeDays: 365, country: 'US', freshDays: 365, genre: 'pop',
     queries: ['feel good {year}', 'happy songs {year}', 'upbeat pop {year}', 'good vibes {year}', 'summer hits {year}', 'feel good pop'],
   },
   'late-night': {
-    charts: [['us', 15], ['gb', 15], ['ca', 15]], country: 'US', freshDays: 365, genre: 'r&b',
+    charts: [['us', 15], ['gb', 15], ['ca', 15]], streams: ['us', 'gb', 'ca'], match: /r&b|soul/i, maxAgeDays: 365, country: 'US', freshDays: 365, genre: 'r&b',
     queries: ['r&b {year}', 'slow jams {year}', 'neo soul {year}', 'late night r&b', 'chill r&b {year}', 'smooth r&b'],
   },
   'workout': {
-    charts: [['us', 18], ['us', 21], ['us', 17], ['gb', 17]], country: 'US', freshDays: 365, genre: 'workout',
+    charts: [['us', 18], ['us', 21], ['us', 17], ['gb', 17]], streams: ['us', 'gb', 'au'], match: /hip-hop|rap|rock|metal|dance|electronic/i, maxAgeDays: 365, country: 'US', freshDays: 365, genre: 'workout',
     queries: ['workout {year}', 'gym motivation {year}', 'hard rock {year}', 'running music {year}', 'phonk {year}', 'high energy {year}'],
   },
   'chill-hits': {
-    charts: [['us', 10], ['gb', 10], ['ca', 10]], country: 'US', freshDays: 365, genre: 'ambient',
+    charts: [['us', 10], ['gb', 10], ['ca', 10]], streams: ['us', 'gb', 'au'], match: /singer|alternative|folk|indie/i, maxAgeDays: 365, country: 'US', freshDays: 365, genre: 'ambient',
     queries: ['lofi {year}', 'chill {year}', 'acoustic chill {year}', 'soft pop {year}', 'chillout {year}', 'mellow acoustic'],
   },
   'top-telugu': {
-    charts: [['in', 1265], ['in', 1266]], country: 'IN', genres: ['Telugu'], freshDays: 180, genre: 'telugu',
+    charts: [['in', 1265], ['in', 1266], ['us', 1265]], streams: ['in'], maxAgeDays: 365, country: 'IN', genres: ['Telugu'], freshDays: 180, genre: 'telugu',
     queries: ['Telugu songs {year}', 'Tollywood {year}', 'Thaman Telugu {year}', 'Devi Sri Prasad Telugu', 'Telugu movie songs {year}', 'Sid Sriram Telugu'],
   },
   'top-tamil': {
-    charts: [['in', 1264], ['in', 1266], ['in', 1262]], country: 'IN', genres: ['Tamil'], freshDays: 180, genre: 'tamil',
+    charts: [['in', 1264], ['in', 1266], ['us', 1264]], streams: ['in'], maxAgeDays: 365, country: 'IN', genres: ['Tamil'], freshDays: 180, genre: 'tamil',
     queries: ['Tamil songs {year}', 'Kollywood {year}', 'Anirudh Ravichander {year}', 'Sai Abhyankkar', 'Tamil movie songs {year}', 'Think Indie Tamil'],
   },
   'top-hindi': {
-    charts: [['in', 1263], ['in', 1262]], country: 'IN', genres: ['Bollywood', 'Hindi'], freshDays: 180, genre: 'hindi',
+    charts: [['in', 1263], ['us', 1263], ['gb', 1263]], streams: ['in'], maxAgeDays: 365, country: 'IN', genres: ['Bollywood', 'Hindi'], freshDays: 180, genre: 'hindi',
     queries: ['Bollywood {year}', 'Hindi songs {year}', 'Arijit Singh {year}', 'Bollywood movie songs {year}', 'Hindi romantic {year}', 'Pritam {year}'],
   },
   'top-kpop': {
-    charts: each(51), country: 'US', genres: ['K-Pop'], freshDays: 365, genre: 'pop',
+    charts: each(51), streams: ['kr', 'us'], maxAgeDays: 365, country: 'US', genres: ['K-Pop'], freshDays: 365, genre: 'pop',
     queries: ['kpop {year}', 'BTS', 'BLACKPINK', 'Stray Kids', 'aespa', 'NewJeans'],
   },
 }
@@ -414,8 +418,14 @@ const MUSIC_DEBUG = process.env.KADENCE_MUSIC_DEBUG === '1'
 const DAY = 24 * 60 * 60 * 1000
 /** Keyword queries per top-up; with chart feeds this keeps a cold chart well inside Apple's budget. */
 const FILL_QUERIES = 2
-/** Keyword results are not evidence of popularity, so top-up only adds recent releases. */
-const FILL_MAX_AGE_DAYS = 730
+/** Keyword search is a last resort: only used when a chart would otherwise be smaller than this. */
+const MIN_SONGS = 40
+/** A most-played position counts this much more than a purchase-chart position. */
+const STREAM_WEIGHT = 4
+/** Re-issues of old recordings that carry a new release date. */
+const REISSUE = /anniversary|remaster|re-?record|\bmixed\b|[([-]\s*live\b|greatest hits|(19[5-9]\d|20[01]\d) (version|mix)|\bcover\b/i
+/** Seasonal songs go stale within days and crowd out everything else in December. */
+const SEASONAL = /christmas|x-?mas|\bsanta\b|jingle|new year|halloween/i
 /** Derivative uploads that are never chart material. */
 const JUNK = /karaoke|ringtone|originally performed|made famous|in the style of|tribute to|8-?bit|lullaby version|music box version|\b(sped up|slowed( \+|\s&)? reverb|nightcore)\b/i
 
@@ -427,7 +437,7 @@ const REGIONAL_SCORER: Partial<Record<Vibe, (t: ItunesTrack) => number>> = {
 
 interface Candidate {
   track: ItunesTrack
-  source: 'chart' | 'curated' | 'search'
+  source: 'chart' | 'curated' | 'artist' | 'search'
   /** Sum over merged charts of (1 − (rank−1)/chartLength): higher = higher and wider charting. */
   chartScore: number
   bestRank: number
@@ -532,42 +542,73 @@ export async function fetchChart(vibe: Vibe, targetCount = 256, rotation = 0, no
     if (!t.trackId || !t.artworkUrl100 || !t.previewUrl) return false // playable, with artwork
     if (source === 'curated') return true // verified at build time
     const text = `${t.trackName ?? ''} ${t.artistName ?? ''} ${t.collectionName ?? ''}`
-    if (JUNK.test(text)) return false
+    if (JUNK.test(text) || SEASONAL.test(`${text} ${t.primaryGenreName ?? ''}`)) return false
+    if (REISSUE.test(`${t.trackName ?? ''} ${t.collectionName ?? ''}`)) return false
     if (plan.genres && !plan.genres.includes(t.primaryGenreName ?? '')) return false
     if (scorer && scorer(t) <= -100) return false // wrong script / karaoke-instrumental compilations
-    if (plan.maxAgeDays && now - releaseTime(t) > plan.maxAgeDays * DAY) return false
-    if (source === 'search' && now - releaseTime(t) > FILL_MAX_AGE_DAYS * DAY) return false
-    return true
+    return now - firstRelease(t) <= plan.maxAgeDays * DAY
   }
+  // Old songs are often re-uploaded with today's date: judge age by the earliest release of the
+  // same song seen in any source.
+  const earliest = new Map<string, number>()
+  const note = (tracks: readonly ItunesTrack[]) => {
+    for (const t of tracks) {
+      const time = releaseTime(t), key = songKey(t)
+      if (time && time < (earliest.get(key) ?? Infinity)) earliest.set(key, time)
+    }
+  }
+  const firstRelease = (t: ItunesTrack) => Math.min(releaseTime(t), earliest.get(songKey(t)) ?? Infinity)
   const add = (t: ItunesTrack, source: Candidate['source'], chartWeight = 0) => {
     const existing = pool.get(t.trackId)
     if (existing) {
       existing.chartScore += chartWeight
       if (t.chartRank) existing.bestRank = Math.min(existing.bestRank, t.chartRank)
       if (source === 'curated') existing.curated = true
-      if (source === 'chart' || (source === 'curated' && existing.source === 'search')) existing.source = existing.chartScore > 0 ? 'chart' : source
+      if (source === 'chart' || (source === 'curated' && existing.source !== 'chart')) existing.source = existing.chartScore > 0 ? 'chart' : source
       return
     }
     pool.set(t.trackId, { track: t, source, chartScore: chartWeight, bestRank: t.chartRank ?? Infinity, released: releaseTime(t), curated: source === 'curated' })
   }
 
-  // 1. Apple's live charts.
-  const charts = await Promise.allSettled(plan.charts.map(([cc, genre]) => itunesClient.topSongs(cc, genre)))
+  // 1. What is trending now: Apple Music most-played lists, plus Apple's purchase charts.
+  const [streams, charts] = await Promise.all([
+    Promise.allSettled(plan.streams.map(cc => itunesClient.mostPlayed(cc))),
+    Promise.allSettled(plan.charts.map(([cc, genre]) => itunesClient.topSongs(cc, genre))),
+  ])
+  const inGenre = (t: ItunesTrack) => !plan.match || plan.match.test(t.primaryGenreName ?? '')
+  const lists: { tracks: ItunesTrack[]; factor: number }[] = []
   let chartFailures = 0
-  for (const result of charts) {
-    if (result.status !== 'fulfilled') { chartFailures++; continue }
-    const length = result.value.length
-    for (const t of result.value) if (accept(t, 'chart')) add(t, 'chart', 1 - ((t.chartRank ?? length) - 1) / Math.max(length, 1))
+  for (const [results, factor] of [[streams, STREAM_WEIGHT], [charts, 1]] as const) {
+    for (const result of results) {
+      if (result.status !== 'fulfilled') { chartFailures++; continue }
+      note(result.value)
+      lists.push({ tracks: factor === 1 ? result.value : result.value.filter(inGenre), factor })
+    }
   }
 
-  // 2. Verified curated releases.
+  // 2. The newest songs of the artists on those lists (streamed artists first).
+  const artistIds = [...new Set(lists.flatMap(l => l.tracks)
+    .filter(t => t.artistId && !JUNK.test(t.artistName ?? '') && (!plan.genres || plan.genres.includes(t.primaryGenreName ?? '')))
+    .map(t => t.artistId!))]
+  const latest = await itunesClient.latestByArtists(artistIds, plan.country).catch(() => [] as ItunesTrack[])
+  note(latest)
+
+  for (const { tracks, factor } of lists) {
+    const length = Math.max(100, tracks.length)
+    for (const t of tracks) if (accept(t, 'chart')) add(t, 'chart', factor * (1 - ((t.chartRank ?? length) - 1) / length))
+  }
+
+  // 3. Verified curated releases.
   for (const t of CURATED_TRACKS[vibe] ?? []) if (accept(t, 'curated')) add(t, 'curated')
 
-  // 3. Keyword top-up, only when the chart is short.
-  if (pool.size < target) {
+  for (const t of latest) if (inGenre(t) && accept(t, 'artist')) add(t, 'artist')
+
+  // 4. Keyword top-up, only when the chart would be very short.
+  if (pool.size < Math.min(target, MIN_SONGS)) {
     const found = await Promise.allSettled(queryBatch(plan, rotation, year).map(q => itunesClient.search(q, 200, plan.country)))
     for (const result of found) {
       if (result.status !== 'fulfilled') continue
+      note(result.value)
       for (const t of result.value) if (accept(t, 'search')) add(t, 'search')
     }
   }
@@ -589,7 +630,7 @@ export async function fetchChart(vibe: Vibe, targetCount = 256, rotation = 0, no
 
   // Order: fresh chart hits and curated new releases → established chart hits → top-up.
   const fresh = (c: Candidate) => now - c.released <= plan.freshDays * DAY
-  const tier = (c: Candidate) => c.source === 'search' ? 2 : (c.curated || fresh(c)) ? 0 : 1
+  const tier = (c: Candidate) => c.source === 'search' ? 3 : c.source === 'artist' && !c.curated ? 2 : (c.curated || fresh(c)) ? 0 : 1
   const CURATED_WEIGHT = 0.6 // a curated song that is not (yet) charting sits mid-way through the fresh tier
   const weight = (c: Candidate) => c.chartScore > 0 ? c.chartScore : c.source === 'curated' ? CURATED_WEIGHT : 0
   const ranked = [...bySong.values()].sort((a, b) =>
@@ -623,7 +664,7 @@ export async function fetchChart(vibe: Vibe, targetCount = 256, rotation = 0, no
   const songs = ordered.map(c => itunesToSongNode(c, plan.genre, popularityFor(c, maxChartScore, now)))
 
   if (MUSIC_DEBUG) {
-    const counts = { chart: 0, curated: 0, search: 0 }
+    const counts = { chart: 0, curated: 0, artist: 0, search: 0 }
     for (const s of songs) counts[s.source ?? 'search']++
     console.log(`[musicProvider] ${vibe} r${rotation}: ${songs.length} songs`, counts, `chart feeds failed: ${chartFailures}`)
   }

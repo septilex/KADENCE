@@ -25,7 +25,7 @@ export interface SongNode {
   /** ISO release date from Apple. */
   releaseDate?: string
   /** Where the song entered the chart: Apple's live chart, the verified curated list, or keyword search. */
-  source?: 'chart' | 'curated' | 'search'
+  source?: 'chart' | 'curated' | 'artist' | 'search'
   /** Best position on any Apple chart merged into this KADENCE chart. */
   chartRank?: number
 }
