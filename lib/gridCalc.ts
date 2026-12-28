@@ -95,10 +95,6 @@ export function buildTileSlots(tileCount: number, slotCount: number, cols: numbe
   const arr = new Float32Array(tileCount)
   if (slotCount <= 0) return arr
 
-  // Pool that wraps through all slots once, then repeats as needed
-  const pool = new Int32Array(tileCount)
-  for (let i = 0; i < tileCount; i++) pool[i] = i % slotCount
-
   // Deterministic xorshift32 (fast, good quality); result strictly in [0, 1)
   let seed = 0xA3C7_9B1D
   const rng = () => {
@@ -108,27 +104,34 @@ export function buildTileSlots(tileCount: number, slotCount: number, cols: numbe
     return (seed >>> 0) / 4294967296
   }
 
-  // Fisher-Yates shuffle — O(n), stable seed → same layout on every render
-  for (let i = tileCount - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
-    const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp
-  }
-
-  // Neighbour-conflict resolution: a tile never matches its left or top neighbour
-  for (let i = cols + 1; i < tileCount; i++) {
-    const left = pool[i - 1]
-    const top  = pool[i - cols]
-    if (pool[i] === left || pool[i] === top) {
-      for (let j = i + 1; j < Math.min(i + 8, tileCount); j++) {
-        if (pool[j] !== left && pool[j] !== top) {
-          const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp
-          break
-        }
+  // Fill tile by tile, keeping copies of a cover well apart: among the covers with no copy within
+  // `apart` tiles, take one of the least used (random tie-break); if every cover has a nearby
+  // copy, take the one whose nearest copy is farthest away.
+  const apart = Math.sqrt(slotCount) * 0.75
+  const near2 = apart * apart
+  const placed: number[][] = Array.from({ length: slotCount }, () => [])
+  for (let i = 0; i < tileCount; i++) {
+    const c = i % cols, r = Math.floor(i / cols)
+    let best = 0, bestUsed = Infinity, bestTie = 2, fallback = 0, fallbackDist = -1
+    for (let slot = 0; slot < slotCount; slot++) {
+      const tiles = placed[slot]
+      let nearest = Infinity
+      // Newest first: older copies are in rows further up, so stop once they are out of range.
+      for (let k = tiles.length - 1; k >= 0; k--) {
+        const dr = r - Math.floor(tiles[k] / cols)
+        if (dr * dr >= nearest || dr > apart) break
+        const dc = c - (tiles[k] % cols)
+        nearest = Math.min(nearest, dr * dr + dc * dc)
       }
+      if (nearest >= near2) {
+        const tie = rng()
+        if (tiles.length < bestUsed || (tiles.length === bestUsed && tie < bestTie)) { best = slot; bestUsed = tiles.length; bestTie = tie }
+      } else if (nearest > fallbackDist) { fallback = slot; fallbackDist = nearest }
     }
+    const slot = bestUsed === Infinity ? fallback : best
+    placed[slot].push(i)
+    arr[i] = slot
   }
-
-  for (let i = 0; i < tileCount; i++) arr[i] = pool[i]
   return arr
 }
 

@@ -265,41 +265,29 @@ function CreatorCueCard({
             e.stopPropagation()
             onClick()
           }}
-          className="kadence-dev-cue-card relative group flex min-w-[min(88vw,420px)] flex-col items-center justify-center gap-1 cursor-pointer rounded-[44px] px-8 py-3 md:min-w-[500px] md:px-14 md:py-5 select-none overflow-hidden outline-none w-full h-full"
-          style={{
-            background: 'linear-gradient(135deg, #FFF9A6 0%, #FFDF00 22%, #FFC400 52%, #FFA000 82%, #FF8F00 100%)',
-          }}
+          className="kadence-dev-cue-card relative group flex min-w-[min(88vw,400px)] items-center justify-between gap-3 cursor-pointer rounded-full py-3 pl-6 pr-3 sm:gap-5 sm:pl-8 text-left md:min-w-[480px] md:gap-8 md:py-4 md:pl-10 md:pr-5 select-none overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-white w-full h-full"
         >
           {/* ✨ FORCE FULL BOUNDING BOX CLICK TARGET ✨ */}
           <div className="absolute inset-0 w-full h-full z-[999] cursor-pointer" onClick={(e) => { e.stopPropagation(); onClick(); }} />
 
-          {/* Subtle glossy 3D sheen overlay following cursor */}
-          <div
-            className="absolute inset-0 pointer-events-none opacity-40 group-hover:opacity-85 transition-opacity duration-300"
-            style={{
-              background: 'radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.2) 35%, transparent 65%)',
-            }}
+          {/* Soft white light following the cursor */}
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+            style={{ background: 'radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.6) 0%, transparent 55%)' }}
           />
 
-          {/* Top gloss curve highlight */}
-          <div className="absolute inset-x-0 top-0 h-[48%] bg-gradient-to-b from-white/35 via-white/10 to-transparent rounded-t-[44px] pointer-events-none" />
-
-          {/* CREATOR'S PICK with Silver Chrome metallic gradient and consistent ✦ sparkle */}
-          <span className="kadence-chrome-text text-[11px] uppercase tracking-[0.26em] font-[900] pointer-events-none z-10 select-none">
-            <span className="mr-1.5 text-[10px]">✦</span>CREATOR&apos;S PICK
+          <span className="relative z-10 flex min-w-0 flex-col gap-1 pointer-events-none" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+            <span className="text-[12px] font-semibold text-[#3a2600] md:text-[13px]">Creator&apos;s pick</span>
+            <span className="text-black text-[clamp(11px,3.6vw,21px)] font-[800] leading-tight whitespace-nowrap md:text-[27px]" style={{ fontFamily: "'Syne', sans-serif" }}>
+              Explore Dev&apos;s Universe
+            </span>
+            <span className="text-[13px] font-medium text-[#3a2600] md:text-[14px]">{devSpecialData.length} handpicked tracks</span>
           </span>
 
-          {/* Title: Explore Dev's Universe in pure #000000 bold */}
-          <span
-            className="text-[24px] md:text-[28px] font-[900] text-[#000000] tracking-[0.005em] pointer-events-none z-10 leading-tight whitespace-nowrap"
-            style={{ fontFamily: "'Syne', sans-serif" }}
-          >
-            Explore Dev&apos;s Universe
-          </span>
-
-          {/* 80 HANDPICKED TRACKS with Silver Chrome metallic gradient */}
-          <span className="kadence-chrome-text text-[11px] uppercase tracking-[0.22em] font-[800] pointer-events-none z-10 mt-0.5 select-none">
-            {devSpecialData.length} Handpicked Tracks
+          {/* Points down: the button scrolls to the collection below */}
+          <span aria-hidden="true" className="relative z-10 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border border-black/45 text-black transition-colors duration-200 pointer-events-none group-hover:border-transparent group-hover:bg-black group-hover:text-[#FFDF00] md:h-12 md:w-12">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
           </span>
         </button>
       </div>
@@ -465,7 +453,7 @@ function CreatorCollectionCard({
                 {vibe.sub}
               </span>
               <span className="text-[#5c3d00] text-[10px] md:text-xs font-bold tracking-[0.1em] uppercase">
-                • 80 handpicked tracks
+                • {devSpecialData.length} handpicked tracks
               </span>
             </div>
           </div>
@@ -726,18 +714,6 @@ export function IntroScreen({ loadingProgress, onVibeSelect }: IntroScreenProps)
           100% { transform: translateX(200%); }
         }
 
-        /* ── Metallic Silver Chrome Text Treatment ── */
-        .kadence-chrome-text {
-          background: linear-gradient(180deg, #FFFFFF 0%, #E2E8F0 18%, #64748B 46%, #1E293B 52%, #94A3B8 75%, #FFFFFF 100%);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-          color: transparent;
-          display: inline-flex;
-          align-items: center;
-          filter: drop-shadow(0 1px 0px rgba(255, 255, 255, 0.65)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
-        }
-
         /* ── 3D Bubble Pop & Tilt for Homepage Grid Cards ── */
         .kadence-3d-wrapper {
           perspective: 850px;
@@ -800,8 +776,9 @@ export function IntroScreen({ loadingProgress, onVibeSelect }: IntroScreenProps)
         .kadence-dev-cue-card {
           transform-style: preserve-3d;
           transform: translate3d(var(--tx, 0px), var(--ty, 0px), 0px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+          background: linear-gradient(135deg, #FFF9A6 0%, #FFDF00 22%, #FFC400 52%, #FFA000 82%, #FF8F00 100%);
           border: 1.5px solid rgba(255, 255, 255, 0.75);
-          box-shadow: 
+          box-shadow:
             0 10px 35px rgba(255, 180, 0, 0.45),
             0 0 45px 8px rgba(255, 215, 0, 0.35),
             0 0 16px 2px rgba(255, 240, 100, 0.5),
@@ -812,7 +789,7 @@ export function IntroScreen({ loadingProgress, onVibeSelect }: IntroScreenProps)
         .kadence-dev-cue-wrapper:hover .kadence-dev-cue-card {
           will-change: transform, box-shadow, border-color;
           border-color: rgba(255, 255, 255, 0.95);
-          box-shadow: 
+          box-shadow:
             0 16px 55px 10px rgba(255, 180, 0, 0.75),
             0 0 70px 18px rgba(255, 215, 0, 0.6),
             0 0 28px 6px rgba(255, 245, 120, 0.85),

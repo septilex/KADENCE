@@ -85,7 +85,11 @@ test('a chart built while an Apple chart is unreachable is marked incomplete', a
 test("Dev's Universe stays the static creator collection", async () => {
   const { songs, complete } = await fetchChart('dev-special')
   assert.equal(complete, true)
-  assert.equal(songs.length, 79)
+  assert.ok(songs.length > 0 && songs.length <= 256, "fits the artwork atlas")
+  assert.equal(new Set(songs.map(s => s.id)).size, songs.length, "no duplicate ids")
+  assert.equal(new Set(songs.map(s => s.albumArt.replace(/\/\d+x\d+bb.*/, ""))).size, songs.length, "one song per cover")
+  assert.ok(songs.every(s => s.previewUrl && s.albumArt), "every song is playable, with artwork")
+  assert.ok(songs.every((s, i) => !i || s.genres[1] !== songs[i - 1].genres[1]), "no artist group twice in a row")
 })
 
 test('versions of one recording collapse to one entry; old keyword results are not used as top-up', async t => {
