@@ -97,7 +97,7 @@ export function HeroBackgroundVideo({ introComplete = false }: HeroBackgroundVid
         className="absolute inset-0 w-full h-full object-cover"
         src="/videos/globe-hq.mp4"
         style={{
-          transform: 'translate3d(0, 9vh, 0) scale(1.4)', // 9vh lowers the globe below the logo
+          transform: 'translate3d(0, 0, 0) scale(1.85)',
           transformOrigin: 'center top',
           objectPosition: 'center top', // Pins the top of the video to show the top half of the globe
           // No CSS filter: the original footage plays as encoded. A full-screen filter on an
@@ -105,8 +105,6 @@ export function HeroBackgroundVideo({ introComplete = false }: HeroBackgroundVid
           display: 'block',
         }}
       />
-      {/* Blends the lowered video's top edge into the page background (static, no video filter). */}
-      <div aria-hidden="true" className="absolute inset-x-0 top-0" style={{ height: '18vh', background: 'linear-gradient(to bottom, #050508 52%, transparent 100%)' }} />
       </div>
     </motion.div>
   )
